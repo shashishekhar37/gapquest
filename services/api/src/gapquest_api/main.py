@@ -27,6 +27,7 @@ from pydantic import BaseModel, Field
 
 from .events import EventStore, get_event_store
 from .experiments import Experiment, active, arms_for, list_rng
+from .monitoring import init_sentry
 from .reports import (
     ON_SITE_KM,
     DuplicateReport,
@@ -37,6 +38,7 @@ from .reports import (
 from .store import QuestStore, RegionQuests, get_store
 
 log = logging.getLogger(__name__)
+init_sentry()  # no-op unless SENTRY_DSN is set
 app = FastAPI(
     title="GapQuest API",
     version="0.1.0",

@@ -11,6 +11,7 @@ dependencies = [
     "gapquest-ml",
     "psycopg[binary]>=3.2",
     "psycopg-pool>=3.2",
+    "sentry-sdk[fastapi]>=2.40,<3",
 ]
 
 [tool.uv.sources]

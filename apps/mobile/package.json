@@ -5,6 +5,7 @@
   "dependencies": {
     "@expo/metro-runtime": "~58.0.18",
     "@maplibre/maplibre-react-native": "^11.5.2",
+    "@sentry/react-native": "~8.28.1",
     "@supabase/supabase-js": "^2.120.0",
     "expo": "~58.1.1",
     "expo-auth-session": "~58.0.20",

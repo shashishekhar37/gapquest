@@ -167,3 +167,42 @@ requests in flight. Use port 54322 in `DATABASE_URL` to skip the added delay.
 Docker, `uv run uvicorn gapquest_api.main:app --port 8090 --no-access-log` also
 works, but it is not limited to one CPU. The seed script adds a made-up third region
 (`us-md`, New Jersey's quests moved into Maryland's box) to the local database only.
+
+## Error tracking (Sentry)
+
+Crashes and server errors go to [Sentry](https://sentry.io), but only when a DSN is
+set. Without one, Sentry is not started and nothing is sent, so tests and local runs
+need no account.
+
+| Part | Code | Turned on by | Tags |
+|---|---|---|---|
+| API | [`monitoring.py`](../services/api/src/gapquest_api/monitoring.py) | Fly secret `SENTRY_DSN` | environment (`production` on Fly.io), release (the git commit, set at deploy) |
+| App, web | [`monitoring.ts`](../apps/mobile/src/lib/monitoring.ts), options in [`sentryConfig.ts`](../apps/mobile/src/lib/sentryConfig.ts) | GitHub repository variable `EXPO_PUBLIC_SENTRY_DSN`, passed to the build by `deploy.yml` | environment, release (the git commit) |
+| App, phones | same | EAS environment variable `EXPO_PUBLIC_SENTRY_DSN` | environment, app version |
+
+5% of requests are traced for speed. Every error is reported.
+
+**No personal data.** Both sides run with `send_default_pii` / `sendDefaultPii` off
+and pass every event, trace and breadcrumb through a `scrub` function first. It drops
+the user, request headers (`Authorization`, cookies), request bodies, query strings
+(they hold the person's position), local variables, email addresses and the
+`DATABASE_URL` value. Screenshots and the view tree are off in the app. Tests check
+this: `services/api/tests/test_monitoring.py` sends a real error through the SDK into
+a fake transport and looks for leaks, and `apps/mobile/src/lib/sentryConfig.test.ts`
+does the same for the app's scrubber. A DSN is not a secret (it can only send
+reports), but keep it out of the repository anyway.
+
+**Source maps.** Not uploaded by default: the web build and CI upload nothing. The
+Metro config (`apps/mobile/metro.config.js`) only adds debug ids. For readable stack
+traces from phone builds, add `SENTRY_AUTH_TOKEN` as an EAS secret (with
+`SENTRY_ORG` and `SENTRY_PROJECT`); the Sentry config plugin then uploads during
+`eas build`. Without a token, set `SENTRY_DISABLE_AUTO_UPLOAD=true` in the EAS
+environment so native builds skip the upload. Web source maps would also need a
+token; that is left for later.
+
+**Set up (owner, once).** Create a Sentry organisation with US data storage and two
+projects: `gapquest-api` (Python, FastAPI) and `gapquest-app` (React Native). In
+each project's *Security & Privacy* settings turn on *Prevent Storing of IP
+Addresses* and keep the default data scrubbers on. Then run
+`fly secrets set SENTRY_DSN=<api DSN>`, and add the app DSN as the repository
+variable `EXPO_PUBLIC_SENTRY_DSN` (and in EAS for phone builds).

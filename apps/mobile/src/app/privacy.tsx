@@ -110,7 +110,9 @@ export default function PrivacyScreen() {
         <Section title="Who handles the data">
           <P>
             Fly.io runs our server and Supabase our database, both in the United States. Resend
-            sends the sign-in emails. We do not sell data, show ads or use tracking cookies.
+            sends the sign-in emails. Sentry receives crash reports (what went wrong, where in the
+            app, the device model and system version), with no personal data: no position, email
+            address or id. We do not sell data, show ads or use tracking cookies.
           </P>
         </Section>
 

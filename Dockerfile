@@ -14,10 +14,14 @@ COPY apps/mobile/ ./
 ARG EXPO_PUBLIC_SUPABASE_URL=""
 ARG EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=""
 ARG EXPO_PUBLIC_INATURALIST_CLIENT_ID=""
+ARG EXPO_PUBLIC_SENTRY_DSN=""
+ARG GIT_SHA=""
 ENV EXPO_PUBLIC_API_URL="" \
     EXPO_PUBLIC_SUPABASE_URL=$EXPO_PUBLIC_SUPABASE_URL \
     EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY \
-    EXPO_PUBLIC_INATURALIST_CLIENT_ID=$EXPO_PUBLIC_INATURALIST_CLIENT_ID
+    EXPO_PUBLIC_INATURALIST_CLIENT_ID=$EXPO_PUBLIC_INATURALIST_CLIENT_ID \
+    EXPO_PUBLIC_SENTRY_DSN=$EXPO_PUBLIC_SENTRY_DSN \
+    EXPO_PUBLIC_SENTRY_RELEASE=$GIT_SHA
 RUN npx expo export --platform web --output-dir dist
 
 # --- 2. The API -----------------------------------------------------------------------
@@ -40,6 +44,10 @@ RUN uv sync --locked --no-dev --package gapquest-api
 # The committed sample: what the API serves when DATABASE_URL is not set.
 COPY data/sample/ data/sample/
 COPY --from=web /web/dist /app/web
+
+# Tags Sentry error reports (sent only if the SENTRY_DSN secret is set) with the commit.
+ARG GIT_SHA=""
+ENV SENTRY_RELEASE=$GIT_SHA
 
 RUN useradd --create-home gapquest && mkdir -p data/reports && chown gapquest data/reports
 USER gapquest

@@ -3,6 +3,7 @@ import { StatusBar } from "expo-status-bar";
 
 import { ConsentSheet } from "../components/ConsentSheet";
 import { needsAsking } from "../lib/consent";
+import { withSentry } from "../lib/monitoring";
 import { useConsent } from "../lib/privacy";
 import { colors } from "../theme";
 
@@ -10,7 +11,7 @@ import { colors } from "../theme";
 // (it has the same choice) and the iNaturalist sign-in popup.
 const NO_CONSENT_SHEET = ["/privacy", "/inaturalist"];
 
-export default function RootLayout() {
+function RootLayout() {
   const consent = useConsent();
   const path = usePathname();
   const ask = needsAsking(consent) && !NO_CONSENT_SHEET.includes(path);
@@ -22,3 +23,5 @@ export default function RootLayout() {
     </>
   );
 }
+
+export default withSentry(RootLayout);

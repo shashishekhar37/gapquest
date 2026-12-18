@@ -44,7 +44,8 @@
           "cameraPermission": "GapQuest uses the camera to photograph the species you found, to add it to iNaturalist.",
           "microphonePermission": false
         }
-      ]
+      ],
+      "@sentry/react-native"
     ],
     "scheme": "gapquest",
     "experiments": {

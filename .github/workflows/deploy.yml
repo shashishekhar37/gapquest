@@ -37,3 +37,5 @@ jobs:
           --build-arg EXPO_PUBLIC_SUPABASE_URL="${{ vars.EXPO_PUBLIC_SUPABASE_URL }}"
           --build-arg EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY="${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}"
           --build-arg EXPO_PUBLIC_INATURALIST_CLIENT_ID="${{ vars.EXPO_PUBLIC_INATURALIST_CLIENT_ID }}"
+          --build-arg EXPO_PUBLIC_SENTRY_DSN="${{ vars.EXPO_PUBLIC_SENTRY_DSN }}"
+          --build-arg GIT_SHA="${{ github.sha }}"

@@ -26,6 +26,7 @@ and nothing is recorded until they answer.
 | iNaturalist observation number | Yes, plus an `uploaded` event | Yes, no event |
 | The person's position | Never stored: it is used for the request only, and the server keeps no access log | Same |
 | Email address and favourites (only with an account) | Supabase Auth; never linked to events | Same |
+| Crash and error reports (what failed, where, device model and system version) | Sentry, only when a DSN is set; no position, email, install id, account or IP address ([mlops.md](mlops.md#error-tracking-sentry)) | Same |
 
 The install id is random, made on the device and kept there
 ([`clientId.ts`](../apps/mobile/src/lib/clientId.ts)). People can read it on the

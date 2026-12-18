@@ -308,7 +308,7 @@ The table below is the full plan.
 | Offline evaluation | Gap model: hide the latest year, measure AUC and precision@k of new records. Ranker: NDCG@10 and information gain per recommendation, on time-split events | `ml/eval.py` (planned) |
 | Promotion gate | A model is promoted only if it beats the baselines on offline metrics (built), then wins an online interleaving test (interleaving built; first test in the pilot) | `promotion.py` + MLflow alias `champion`; `challenger` later |
 | Serving | API loads the `champion` model at startup; if loading fails it falls back to the weighted baseline | FastAPI |
-| Monitoring | Feature and prediction drift, completion rate, API latency, app crashes | Evidently, PostHog, Sentry |
+| Monitoring | Feature and prediction drift, completion rate, API latency, app crashes. Errors and crashes (built): Sentry in the API and the app, on only when a DSN is set, with personal data scrubbed before sending ([mlops.md](mlops.md#error-tracking-sentry)) | Evidently, PostHog, Sentry |
 | Reproducibility | uv lockfile, pinned data snapshot, MLflow run ID in each API response header | uv, MLflow |
 
 ---
