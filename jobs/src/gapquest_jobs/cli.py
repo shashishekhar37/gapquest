@@ -23,6 +23,7 @@ from .detectability import (
     detectability_report,
     format_detectability,
 )
+from .drift import drift_check
 from .evaluate import EvalConfig, evaluate, format_report
 from .gaps import GapParams, cell_summary, score_gaps
 from .gbif import fetch_region, fetch_vernacular_names
@@ -338,6 +339,8 @@ def refresh(args: argparse.Namespace) -> None:
             }
         )
         log.info("wrote %d quests to %s", quests.height, out)
+        with t.span("drift_check"):  # warns, never fails (docs/mlops.md)
+            drift_check(out_dir, region.slug, records, gaps, lat0, params.cell_km, t, kind)
         if model and not args.no_ranker:
             with t.span("nightly_ranker", {"label_year": model.label_year}) as s:
                 ranker_gate = _ranker(records, region, model.label_year, out_dir, t, ranker_run)

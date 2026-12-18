@@ -178,6 +178,63 @@ Settings (in the workflow):
 Supabase Storage's S3 API rejects batch deletes, so pruning deletes files one by
 one (`tracking.delete_files`).
 
+## Drift check
+
+Each night, after the quests are written, `refresh` checks whether tonight's records
+and the `p_find` model's inputs look much like last month's
+([`drift.py`](../jobs/src/gapquest_jobs/drift.py)). It **only warns**: a drift
+warning never fails the run or stops quests from loading.
+
+How it works:
+
+- Each night saves a small profile to `data/processed/<region>/drift-history.json`:
+  records per year and per class, the species seen, and a 10-bin histogram of each
+  model input (from a sample of up to 200,000 cell-species pairs) and of `p_find`.
+  The file keeps the last 45 nights and travels between runs in the Actions cache
+  (`drift-history-<region>-`), like the records.
+- Tonight is compared with the profile closest to 30 days old (at least 21 days old
+  when there is one; in the first weeks, the oldest one there is). The first night
+  has nothing to compare with and only saves its profile.
+- The result goes to `drift.json` (also in the run's build artifact), to a table in
+  the GitHub job summary, to `::warning::` lines on the run page and, with `--track`,
+  to MLflow: metrics `drift.*`, tag `drift` (`ok`, `warn` or `no_baseline`) and the
+  file `drift.json`.
+
+Plain Polars and NumPy, not Evidently: Evidently would add dozens of packages for a
+few histograms and a formula.
+
+What is checked (all thresholds are in `drift.THRESHOLDS`, each with its reason):
+
+| Check | Warns when | Why this value |
+|---|---|---|
+| `psi.<input>`, `psi.group` | Population stability index (PSI) of a model input, `p_find` or the taxon-group mix above 0.25 | The usual rule: under 0.1 no change, 0.1-0.25 some, over 0.25 large |
+| `null_change.<input>` | Share of missing values moves by more than 5 points | The job fills these in, so new gaps mean a broken join |
+| `missing.<input>` | An input of last month is not computed tonight (`p_find` excepted: it is missing when the gate fails, which is logged already) | A code change dropped an input |
+| `records_change` | Records in the years both months cover fall by more than 5% or grow by more than 50% | GBIF only adds records; a big jump is expected only when the source changes |
+| `settled_years_changed` | A year two or more years back gains or loses more than 10% | The two newest years grow every night; older ones should hardly move |
+| `class_mix_psi` | PSI of the records' class mix above 0.10 | A region's mix moves slowly; a jump means a big dataset came or went |
+| `new_species_share` | More than 5% of tonight's species were not in last month's records | New species for a region are rare; more points to a taxonomy or source change |
+
+When the source changes (search API to monthly download, or back), the report says
+so: large changes are then expected for one month.
+
+What to do when it warns:
+
+1. Open the run's job summary and see which checks warned. Look at the run's
+   `download` tag (and `gbif_download_doi`): a source change explains most warnings.
+2. Records fell or a settled year moved: compare `records_by_year` in
+   `drift-history.json` (in the cache) or the record count in Supabase's `runs`
+   table. GBIF sometimes withdraws or re-publishes a dataset; if a dataset is gone
+   by mistake, run **Data refresh** with `full` to download every year again.
+3. New species jumped: check whether GBIF changed its taxonomy (species keys change
+   when the Backbone is replaced); quests and reports keyed by the old keys may need
+   mapping.
+4. A model input or `p_find` moved: the promotion gate still guards the served model,
+   so nothing bad is served, but compare the gate metrics in MLflow with last month.
+   If the gate starts failing, the quests fall back to the gap score on their own.
+5. A threshold that warns every month for a known, harmless reason: change it in
+   `drift.THRESHOLDS` with the new reason, in a PR.
+
 ## Set it up (once)
 
 1. Apply the migrations (they create the bucket):

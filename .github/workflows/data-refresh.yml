@@ -121,6 +121,13 @@ jobs:
           path: data/processed/${{ matrix.region }}/records.parquet
           key: gbif-records-${{ matrix.region }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: gbif-records-${{ matrix.region }}-
+      # Profiles of the last 45 nights, for the drift check (warns, never fails).
+      - name: Restore drift history
+        uses: actions/cache/restore@v4
+        with:
+          path: data/processed/${{ matrix.region }}/drift-history.json
+          key: drift-history-${{ matrix.region }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: drift-history-${{ matrix.region }}-
       # The newest monthly GBIF download, saved by gbif-download.yml.
       - name: Restore the monthly GBIF download
         uses: actions/cache/restore@v4
@@ -153,6 +160,12 @@ jobs:
         with:
           path: data/processed/${{ matrix.region }}/records.parquet
           key: gbif-records-${{ matrix.region }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Save drift history
+        if: hashFiles(format('data/processed/{0}/drift-history.json', matrix.region)) != ''
+        uses: actions/cache/save@v4
+        with:
+          path: data/processed/${{ matrix.region }}/drift-history.json
+          key: drift-history-${{ matrix.region }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Load into Supabase
         if: env.DATABASE_URL != ''
         run: uv run gapquest-jobs load --region "${{ matrix.region }}"
@@ -162,6 +175,7 @@ jobs:
           path: |
             data/processed/${{ matrix.region }}/quests.json
             data/processed/${{ matrix.region }}/cells.parquet
+            data/processed/${{ matrix.region }}/drift.json
           retention-days: 30
 
   inaturalist:

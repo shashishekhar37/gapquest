@@ -152,6 +152,7 @@ def test_refresh_writes_and_removes_ranker(records, tmp_path, monkeypatch):
     assert model.passed_gate
     assert model.data["trained"]["label_year"] == 2022  # latest label year
     assert model.data["gate"]["test_year"] == 2022  # trained on 2021, tested on 2022
+    assert json.loads((out / "us-nj" / "drift.json").read_text())["status"] == "no_baseline"
 
     monkeypatch.setattr(ranker, "ranker_gate", lambda report: GateResult(False, ["no"]))
     _refresh(path, out)
