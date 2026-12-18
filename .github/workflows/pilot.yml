@@ -1,0 +1,64 @@
+name: Pilot
+
+# Run by hand (Actions > Pilot > Run workflow). Read-only: it only reads
+# quest_events from Supabase (the DATABASE_URL secret). See docs/experiment-plan.md.
+#
+# check:  after the deploy that switches the experiments on, confirms that the newest
+#         impressions carry both experiments' arms, a team and the logged belief.
+# report: the pre-registered analysis over the fixed six weeks from `start`, without
+#         the ids in docs/pilot-2027-exclude.txt. Saved as a build artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: check or report
+        type: choice
+        options: [check, report]
+        default: check
+      hours:
+        description: "check: look at impressions this many hours old or newer"
+        default: "24"
+      start:
+        description: "report: launch day, YYYY-MM-DD"
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - name: Needs the database
+        if: env.DATABASE_URL == ''
+        run: |
+          echo "::error::Set the DATABASE_URL repository secret first"
+          exit 1
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - name: Check the logging after launch
+        if: inputs.action == 'check'
+        env:
+          HOURS: ${{ inputs.hours }}
+        run: uv run gapquest-jobs pilot-check --hours "$HOURS"
+      - name: Run the analysis
+        if: inputs.action == 'report'
+        env:
+          START: ${{ inputs.start }}
+        run: |
+          if [ -z "$START" ]; then echo "::error::report needs the launch day (start)"; exit 1; fi
+          mkdir -p out
+          uv run gapquest-jobs pilot-report --start "$START" \
+            --exclude-file docs/pilot-2027-exclude.txt --out out/pilot-2027.json
+      - uses: actions/upload-artifact@v4
+        if: inputs.action == 'report'
+        with:
+          name: pilot-2027
+          path: out/pilot-2027.json
+          retention-days: 90

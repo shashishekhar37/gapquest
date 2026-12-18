@@ -25,8 +25,10 @@ each install is also in one coordination arm.
 * Only installs whose owner chose "Take part" are recorded
   ([privacy.md](privacy.md)). An install is the unit: one random id per device.
 * Left out of the analysis: ids not made by the app (not starting `gq-`), and the
-  maintainer's and testers' ids, listed here at launch:
-  * _(fill in at launch)_
+  maintainer's and testers' ids, listed at launch in
+  [`pilot-2027-exclude.txt`](pilot-2027-exclude.txt) (one per line; still empty).
+* Only events from the launch day (00:00 UTC) to six weeks later count. Anything
+  logged while testing before launch, or after the end, is left out.
 
 ## Design
 
@@ -95,11 +97,26 @@ The analysis is code, written before launch:
 [`pilot.py`](../jobs/src/gapquest_jobs/pilot.py), with tests.
 
 ```bash
-uv run gapquest-jobs pilot-report --exclude <maintainer and tester ids> \
-  --out docs/results/pilot-2027.json
+uv run gapquest-jobs pilot-report --start <launch day, YYYY-MM-DD> \
+  --exclude-file docs/pilot-2027-exclude.txt --out docs/results/pilot-2027.json
 ```
 
-It reads `quest_events` from Supabase (`DATABASE_URL`).
+It reads `quest_events` from Supabase (`DATABASE_URL`). `--start` keeps only the
+six weeks from the launch day (`--weeks 6` is the default); the report records the
+window and how many ids were left out.
+
+Both steps also run in GitHub, so nobody needs the database password on their own
+computer: **Actions > Pilot > Run workflow**
+([`pilot.yml`](../.github/workflows/pilot.yml)), with `check` (owner step 7 below)
+or `report` and the launch day (owner step 8; the JSON is saved as the `pilot-2027` build
+artifact). The workflow only reads the database.
+
+A test runs the whole chain on a local copy before launch: the API with exactly
+`GAPQUEST_EXPERIMENTS = "ranker-2027,coordination-2027"`, two installs (one per
+coordination arm), a find on site, then the launch check and the analysis on what
+the API logged
+([`test_experiments.py`](../services/api/tests/test_experiments.py),
+`test_launch_setting_logs_what_the_pilot_analysis_needs`).
 
 ## Known limits
 
@@ -116,23 +133,80 @@ It reads `quest_events` from Supabase (`DATABASE_URL`).
 
 ## Launch checklist
 
-1. Ethics: decide whether the pilot needs an ethics (IRB) review for the paper's
-   venue, and get it before recruiting.
-2. The privacy address in [`privacyInfo.ts`](../apps/mobile/src/lib/privacyInfo.ts)
-   receives mail.
-3. List the maintainer's and testers' install ids above (shown on each device's
-   privacy page).
-4. Tag `pilot-2027-start` and register this plan on OSF.
-5. Switch the experiments on in `fly.toml`:
+Status on 2026-12-17. The ticked items were checked in the code named. The
+numbered items are decisions, accounts or production changes that only the owner
+makes; do them in this order. None of them has been done yet.
+
+### What the code already does
+
+* [x] Both experiments are fixed in code and run only when named in
+  `GAPQUEST_EXPERIMENTS`
+  ([`experiments.py`](../services/api/src/gapquest_api/experiments.py)).
+* [x] Every impression logs the install's arms, its team, and the belief
+  (`p_present`, `p_detect`) the primary metric needs; search outcomes are logged only
+  when made on site (within 1 km) and only for installs taking part
+  ([`main.py`](../services/api/src/gapquest_api/main.py)).
+* [x] Only installs whose owner chose "Take part" are recorded, and each device shows
+  its install id on the privacy page
+  ([`privacy.tsx`](../apps/mobile/src/app/privacy.tsx),
+  [`consent.ts`](../apps/mobile/src/lib/consent.ts)).
+* [x] The analysis is code with tests: primary metric, bootstrap interval, sign test,
+  secondary metrics, coordination by arm
+  ([`pilot.py`](../jobs/src/gapquest_jobs/pilot.py),
+  [`test_pilot.py`](../jobs/tests/test_pilot.py)).
+* [x] The analysis counts only the fixed six weeks from the launch day (`--start`), and
+  reads the ids to leave out from a file in git (`--exclude-file`).
+* [x] A launch check (`gapquest-jobs pilot-check`) says whether new impressions carry
+  both arms, a team and the belief, and names what is missing. It fails the run when
+  something is missing.
+* [x] A read-only, hand-run workflow runs the check and the analysis in GitHub
+  ([`pilot.yml`](../.github/workflows/pilot.yml)).
+* [x] A test runs the launch setting end to end on a local copy (see "Analysis").
+* [x] The nightly `db-size` job warns before the database fills up
+  ([`data-refresh.yml`](../.github/workflows/data-refresh.yml), see "Database size").
+* [x] The privacy address's domain receives mail: `getgapquest.com` has MX records
+  (Cloudflare Email Routing, checked with `dig MX getgapquest.com`). Whether
+  `privacy@` itself is forwarded is owner step 2.
+
+### What only the owner can do
+
+1. **Ethics.** Decide whether the pilot needs an ethics (IRB) review for the
+   paper's venue. If yes, ask the review board of the partner university (or an
+   independent board) before recruiting anyone, with this plan,
+   [privacy.md](privacy.md) and the consent screen text
+   ([`ConsentSheet.tsx`](../apps/mobile/src/components/ConsentSheet.tsx)). Note the
+   decision and any approval number under "Changes after launch" or here.
+2. **Privacy mail.** In Cloudflare (Email Routing for `getgapquest.com`), check that
+   `privacy@getgapquest.com` forwards to an inbox you read, then send a test mail
+   to it from another account and confirm it arrives.
+3. **Tester ids.** On each of your own and each tester's devices, open the privacy
+   page, copy "Your random id on this device" and add it as one line to
+   [`pilot-2027-exclude.txt`](pilot-2027-exclude.txt). Commit it before launch.
+4. **Recruit.** Contact nature groups, naturalist clubs and universities in New
+   Jersey; aim for 80–100 installs taking part (see "Size and length"). Recruit only
+   after step 1 is settled.
+5. **Register.** On launch day, after steps 1–3 are merged: tag the commit
+   (`git tag pilot-2027-start && git push upstream pilot-2027-start`), then register
+   this file on [OSF Registries](https://osf.io/registries) (free account) with the
+   tag's commit link (push the tag to `gapquest/gapquest`, whatever your remote
+   for it is called). The launch day is the `--start` of the analysis.
+6. **Switch on.** In a branch, add to the `[env]` section of `fly.toml`:
 
    ```toml
    [env]
      GAPQUEST_EXPERIMENTS = "ranker-2027,coordination-2027"
    ```
 
-6. After the deploy, check that new impressions carry
-   `{"ranker-2027": "interleaved", "coordination-2027": ...}`.
-7. Six weeks later, remove the setting and run the analysis.
+   Open the PR and squash-merge it; the Deploy workflow puts it on Fly.
+7. **Check.** Open the app once (with "Take part" on) so it logs a list, then run
+   **Actions > Pilot > Run workflow** with `check` (or
+   `uv run gapquest-jobs pilot-check --hours 2` with `DATABASE_URL` set). It must
+   end with `"ok": true`. If it names `team` or `belief`, the served quests lack
+   `p_find`: wait for the next nightly refresh and check again. If it names
+   `ranker_arm` or `coordination_arm`, the setting did not reach the app.
+8. **Stop.** Six weeks after the launch day, remove the setting from `fly.toml`
+   (branch, PR, squash-merge), then run **Actions > Pilot** with `report` and the
+   launch day. Save the JSON as `docs/results/pilot-2027.json`.
 
 ## Database size
 

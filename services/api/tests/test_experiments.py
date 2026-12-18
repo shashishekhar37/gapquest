@@ -217,3 +217,37 @@ def test_people_not_taking_part_leave_no_events(tmp_path, events):
     )
     assert link.status_code == 200
     assert events.all() == []
+
+
+def test_launch_setting_logs_what_the_pilot_analysis_needs(tmp_path, events):
+    """Dry run of the launch: the exact GAPQUEST_EXPERIMENTS value from the checklist,
+    then the post-deploy check and the analysis on what the API logged."""
+    from datetime import UTC, datetime, timedelta
+
+    from gapquest_jobs.pilot import launch_check, pilot_report
+
+    started = datetime.now(UTC) - timedelta(minutes=1)
+    c = make_client(tmp_path, events, active("ranker-2027,coordination-2027"))
+    people = [install_in("on"), install_in("off")]
+    lists = {p: c.get("/v1/quests", params={**HERE, "client_id": p}).json() for p in people}
+    assert all(body["ranker"] == "interleaved" for body in lists.values())
+    # One person goes to their top quest and finds the species there.
+    quest = lists[people[0]]["quests"][0]
+    c.post(
+        "/v1/reports",
+        json={
+            "quest_id": quest["id"],
+            "outcome": "found",
+            "minutes": 30,
+            "lat": quest["lat"],
+            "lon": quest["lon"],
+            "client_id": people[0],
+        },
+    )
+    logged = events.all()
+    check = launch_check(logged, since=started)
+    assert check["ok"], check["problems"]
+    assert check["installs"] == 2 and check["lists"] == 2
+    report = pilot_report(logged)["ranker-2027"]
+    assert report["primary"]["installs_with_outcomes"] == 1
+    assert report["teams"][quest["team"]]["finds"] == 1

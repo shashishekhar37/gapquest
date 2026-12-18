@@ -24,7 +24,12 @@ among `start`s per 100 starts, and how often a start was on a quest another
 install had started in the 7 days before, by arm.
 
 Only installs made by the app (ids starting "gq-") count; ids to leave out, such
-as the maintainer's own, are passed in.
+as the maintainer's own, are passed in. When the launch date is given, only events
+inside the pilot's fixed window (launch day plus 6 weeks) count.
+
+`launch_check` is the check right after launch: it confirms that the newest
+impressions carry both experiments' arms, a team, and the belief the primary
+metric needs.
 """
 
 from __future__ import annotations
@@ -34,7 +39,8 @@ import math
 import random
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
-from datetime import datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from statistics import mean
 from typing import Any
 
@@ -44,6 +50,7 @@ TEAMS = ("voi", "weighted")
 CREDIT_WINDOW = timedelta(days=7)
 BOOTSTRAP = 10_000
 SEED = 2027
+PILOT_WEEKS = 6
 
 
 def entropy(p: float) -> float:
@@ -83,7 +90,20 @@ def bootstrap_ci(values: list[float], n: int = BOOTSTRAP, seed: int = SEED) -> l
 
 
 def _time(v: Any) -> datetime:
-    return v if isinstance(v, datetime) else datetime.fromisoformat(str(v))
+    t = v if isinstance(v, datetime) else datetime.fromisoformat(str(v))
+    return t if t.tzinfo else t.replace(tzinfo=UTC)  # stored times are UTC
+
+
+def pilot_window(start: date, weeks: int = PILOT_WEEKS) -> tuple[datetime, datetime]:
+    """From midnight UTC on the launch day, for the fixed length of the pilot."""
+    begin = datetime(start.year, start.month, start.day, tzinfo=UTC)
+    return begin, begin + timedelta(weeks=weeks)
+
+
+def read_exclude(path: str | Path) -> list[str]:
+    """Install ids to leave out, one per line; text after "#" is a comment."""
+    ids = (line.split("#", 1)[0].strip() for line in Path(path).read_text().splitlines())
+    return [i for i in ids if i]
 
 
 def _arms(e: Mapping[str, Any]) -> dict[str, str]:
@@ -91,12 +111,18 @@ def _arms(e: Mapping[str, Any]) -> dict[str, str]:
     return (json.loads(a) if isinstance(a, str) else a) or {}
 
 
-def _kept(events: Iterable[Mapping[str, Any]], exclude: set[str]) -> list[dict[str, Any]]:
+def _kept(
+    events: Iterable[Mapping[str, Any]],
+    exclude: set[str],
+    window: tuple[datetime, datetime] | None = None,
+) -> list[dict[str, Any]]:
     rows = [
         {**e, "t": _time(e["created_at"]), "arms": _arms(e)}
         for e in events
         if str(e["client_id"]).startswith("gq-") and e["client_id"] not in exclude
     ]
+    if window:
+        rows = [e for e in rows if window[0] <= e["t"] < window[1]]
     return sorted(rows, key=lambda e: (e["t"], e.get("id") or 0))
 
 
@@ -231,14 +257,58 @@ def coordination_report(rows: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def pilot_report(
-    events: Iterable[Mapping[str, Any]], exclude: Iterable[str] = ()
+    events: Iterable[Mapping[str, Any]],
+    exclude: Iterable[str] = (),
+    window: tuple[datetime, datetime] | None = None,
 ) -> dict[str, Any]:
-    rows = _kept(events, set(exclude))
+    """The full analysis. With a window, only events inside it count."""
+    rows = _kept(events, set(exclude), window)
     return {
+        "window": [t.isoformat() for t in window] if window else None,
+        "excluded_installs": len(set(exclude)),
         "events": len(rows),
         "installs": len({e["client_id"] for e in rows}),
         RANKER_EXPERIMENT: ranker_report(rows),
         COORDINATION_EXPERIMENT: coordination_report(rows),
+    }
+
+
+def launch_check(events: Iterable[Mapping[str, Any]], since: datetime) -> dict[str, Any]:
+    """Were the impressions since `since` logged the way the analysis needs?
+
+    Run after the deploy that switches the experiments on (launch checklist, "Check").
+    Each check is the share of those impressions that pass it; all must be 1.0.
+    """
+    rows = [e for e in _kept(events, set()) if e["event"] == "impression" and e["t"] >= since]
+    n = len(rows)
+
+    def share(test) -> float | None:
+        return round(sum(1 for e in rows if test(e)) / n, 4) if n else None
+
+    checks = {
+        # GAPQUEST_EXPERIMENTS names both experiments.
+        "ranker_arm": share(lambda e: e["arms"].get(RANKER_EXPERIMENT) == "interleaved"),
+        "coordination_arm": share(
+            lambda e: e["arms"].get(COORDINATION_EXPERIMENT) in ("off", "on")
+        ),
+        # The list was really interleaved: it is not when a quest has no p_find.
+        "team": share(lambda e: e.get("ranker") in TEAMS),
+        # The primary metric needs the belief at the impression.
+        "belief": share(lambda e: e.get("p_present") is not None and e.get("p_detect") is not None),
+    }
+    problems = [name for name, v in checks.items() if v != 1.0]
+    if not n:
+        problems = ["no_impressions"]
+    elif not set(TEAMS) <= {e.get("ranker") for e in rows}:
+        problems.append("both_teams")
+    return {
+        "since": since.isoformat(),
+        "impressions": n,
+        "installs": len({e["client_id"] for e in rows}),
+        "lists": len({e.get("list_id") for e in rows}),
+        "checks": checks,
+        "problems": problems,
+        "ok": not problems,
     }
 
 

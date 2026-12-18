@@ -1,0 +1,4 @@
+# Install ids left out of the pilot analysis (docs/experiment-plan.md, "Participants").
+# One id per line: the maintainer's and testers' devices, filled in at launch.
+# Each device shows its id on the privacy page ("Your random id on this device").
+# Use: uv run gapquest-jobs pilot-report --exclude-file docs/pilot-2027-exclude.txt

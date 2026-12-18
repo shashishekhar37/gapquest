@@ -285,7 +285,11 @@ flowchart TB
   split experiment gives each install one arm from a hash of its id. Every event
   carries the install's arms, and every impression keeps what the VOI model believed
   at the time (`p_present`, `p_detect`, `info_gain`) and its run, so the bits each
-  outcome taught can be computed after the quest is replaced.
+  outcome taught can be computed after the quest is replaced. A hand-run, read-only
+  workflow ([`pilot.yml`](../.github/workflows/pilot.yml)) checks right after launch
+  that new impressions are logged this way (`gapquest-jobs pilot-check`), and at the
+  end runs the pre-registered analysis over the fixed six weeks
+  (`gapquest-jobs pilot-report`, [`pilot.py`](../jobs/src/gapquest_jobs/pilot.py)).
 
 The table below is the full plan.
 

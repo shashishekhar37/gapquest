@@ -584,14 +584,31 @@ def run_backtest(args: argparse.Namespace) -> None:
 
 
 def run_pilot_report(args: argparse.Namespace) -> None:
-    from .pilot import pilot_report, read_events
+    from .pilot import pilot_report, pilot_window, read_events, read_exclude
 
     source = args.events or os.environ.get("DATABASE_URL") or str(REPORTS_DB)
-    report = pilot_report(read_events(source), exclude=args.exclude)
+    exclude = list(args.exclude)
+    if args.exclude_file:
+        exclude += read_exclude(args.exclude_file)
+    window = pilot_window(date.fromisoformat(args.start), args.weeks) if args.start else None
+    report = pilot_report(read_events(source), exclude=exclude, window=window)
     text = json.dumps(report, indent=2)
     if args.out:
         Path(args.out).write_text(text + "\n")
     print(text)
+
+
+def run_pilot_check(args: argparse.Namespace) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from .pilot import launch_check, read_events
+
+    source = args.events or os.environ.get("DATABASE_URL") or str(REPORTS_DB)
+    since = datetime.now(UTC) - timedelta(hours=args.hours)
+    result = launch_check(read_events(source), since)
+    print(json.dumps(result, indent=2))
+    if not result["ok"]:
+        raise SystemExit("pilot-check failed: " + ", ".join(result["problems"]))
 
 
 def run_db_size(args: argparse.Namespace) -> None:
@@ -865,8 +882,26 @@ def main(argv: list[str] | None = None) -> None:
     pr.add_argument(
         "--exclude", nargs="*", default=[], help="install ids to leave out (yours, testers')"
     )
+    pr.add_argument(
+        "--exclude-file",
+        help="file of install ids to leave out, one per line (docs/pilot-2027-exclude.txt)",
+    )
+    pr.add_argument(
+        "--start", help="launch day, YYYY-MM-DD: count only events from then for --weeks"
+    )
+    pr.add_argument("--weeks", type=int, default=6, help="length of the pilot (default 6)")
     pr.add_argument("--out", help="write the report as JSON here")
     pr.set_defaults(func=run_pilot_report)
+    pc = sub.add_parser(
+        "pilot-check",
+        parents=[common],
+        help="after launch: check that new impressions carry the experiments' arms",
+    )
+    pc.add_argument(
+        "--events", help="default: Supabase if DATABASE_URL is set, else the API's SQLite file"
+    )
+    pc.add_argument("--hours", type=float, default=24, help="look at impressions this recent")
+    pc.set_defaults(func=run_pilot_check)
     ds = sub.add_parser(
         "db-size", parents=[common], help="check the database size (needs DATABASE_URL)"
     )
