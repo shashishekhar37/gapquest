@@ -86,6 +86,11 @@ as a build artifact for 90 days).
   for example "GBIF.org (2 January 2027) GBIF Occurrence Download
   https://doi.org/10.15468/dl.xxxxxx". GBIF counts every download whose DOI is cited
   for the datasets in it, which is how publishers see that their records were used.
+  The API lists the downloads that contain a dataset
+  (`/v1/occurrence/download/dataset/{datasetKey}`) and the papers that cite a
+  download (`/v1/literature/search?gbifDownloadKey=...`), but not the downloads
+  that contain one record (checked 17 December 2026; see
+  [novelty.md](novelty.md#gbif-downloads-and-citations-per-dataset-record-and-person)).
 
 ## GBIF snapshot (DuckDB)
 

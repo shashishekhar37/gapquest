@@ -36,8 +36,16 @@ observations moved to the target locations ([Xue et al., AAMAS 2016](https://www
 The UK's DECIDE tool (UKCEH) suggests places to record butterflies and moths where
 species models are most uncertain, and a simulation found this improves the models
 even when only 1% of recorders follow it ([Mondain-Monval et al. 2024](https://besjournals.onlinelibrary.wiley.com/doi/full/10.1111/2041-210X.14355)).
+Its map is one layer per species group, the same for everyone
+([Rolph et al. 2023](https://doi.org/10.5285/445381ce-f412-48a0-bc3c-2d0ef4737274); details
+in [checks by hand](#prior-art-checks-by-hand-17-december-2026)).
 In FrogID (Australia), priority maps and a leaderboard moved recordings into
 high-priority cells ([Callaghan et al. 2023](https://academic.oup.com/bioscience/article/73/4/302/7084951)).
+In Japan, the Biome app runs "Quests": events with extra points for recording
+particular species or in particular places, set by the app's team and partners,
+and gives more points for rare, endangered or invasive species
+([Atsumi et al. 2024](https://doi.org/10.7554/eLife.93694)). So species-level quests in
+an app are not new.
 
 **Valuing one observation.** Callaghan et al. gave each eBird checklist a "marginal
 value" for species trend models and mapped where future value lies
@@ -62,18 +70,21 @@ from complete checklists, where every species not reported is inferred absent
 
 **Tracking use of the data.** GBIF links papers to download DOIs, so use is tracked
 per dataset, not per record, and tracking misses most uses of iNaturalist data
-([Mason et al. 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12650526)).
+([Mason et al. 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12650526)). GBIF's API
+can list every download that contains a dataset, but not the downloads that contain
+one record (see [checks by hand](#prior-art-checks-by-hand-17-december-2026)).
 
 | Prior work | What it does | What it does not do |
 | --- | --- | --- |
 | Avicaching (AAMAS 2016) | Points for low-effort locations, the same for everyone | Scores places, not species; models preference, not skill; no absence records |
-| DECIDE and Mondain-Monval et al. 2024 | Suggests places to record from model uncertainty | Not per person; detection not part of the ranking |
+| DECIDE and Mondain-Monval et al. 2024 | Suggests places to record from model uncertainty, summed over all species in a group and lowered where records are recent | Not per species or per person; detection fixed at 0.2 in the simulation; non-detections discarded; no coordination |
+| Biome app (Atsumi et al. 2024) | Quests to record set species or places; more points for rare species | Quests set by hand, the same for everyone; not by information value; no absence records |
 | Callaghan et al. 2019, 2023 | Values checklists; priority maps by cell | Same map for everyone; no personal detection |
 | Lange et al. 2023 | Active learning of species ranges | Assumes a perfect observer who always goes |
 | Bragg et al. 2014 | Routes tasks by information gain and worker skill | Assigned tasks that workers always do; labels, not field visits |
 | eBird Targets, Map of Life | Species the person has not yet seen | Serves the person's own list, not science's gaps |
 | SciStarter recommender (AAAI 2021) | Projects matched to interests | Optimises engagement, not data value |
-| GBIF literature tracking | Papers citing download DOIs | Not per record, not shown to volunteers |
+| GBIF literature tracking | Papers citing download DOIs; downloads listed per dataset | Not per record, not shown to volunteers |
 
 The gap: no tool we found ranks **species-level targets for each person** by
 expected information gain about occupancy, using **that person's own chance of going
@@ -140,8 +151,8 @@ is deliberate, because the broad versions are not new.
 | N2 | **Personal detectability in the ranking** | Uses the person's own detection and completion probabilities *inside the ranking*, so a skilled person's likely miss counts as stronger evidence of absence. Earlier ecology work used observer skill only in analysis; crowdsourcing work assumes assigned tasks always get done | Sends each person the gaps they can actually resolve; a beginner and an expert get different quests |
 | N3 | **Targeted absence records** | Each quest asks for a result either way, so a miss becomes an effort-logged, single-species non-detection that updates the gap model. Unlike complete checklists, which infer absence for every species not reported | Volunteer data rarely records absences; occupancy models need them to separate "not there" from "not looked" |
 | N4 | **Multi-person coordination** | A quest's value is the exact extra information it adds after the likely visits of others who hold it. That this objective has diminishing returns (it is submodular) follows from Krause & Guestrin and Bragg et al.; it is not a new result | Spreads volunteers over more gaps instead of herding them to one hotspot |
-| N5 | **Closed impact loop** | Shows each volunteer which GBIF downloads included their records and which papers cited those downloads. GBIF tracks use only per dataset. Two limits are stated: tracking misses many papers, and being in a download does not prove a record was used | Shows volunteers and funders the real scientific use of each contribution |
-| N6 | **All species groups, any region, open source** | Species-level quests for plants, insects, fungi and birds anywhere GBIF has data; Apache-2.0 licence | Others can reuse, check and extend the method |
+| N5 | **Closed impact loop** | Shows each volunteer which GBIF downloads very likely included their records and which papers cited those downloads. GBIF lists downloads only per dataset, so GapQuest must work out per record whether each download's filter matched it (see [checks by hand](#prior-art-checks-by-hand-17-december-2026)). Three limits are stated: the match is an estimate, tracking misses many papers, and being in a download does not prove a record was used | Shows volunteers and funders the real scientific use of each contribution |
+| N6 | **Open source, any region** | Data-gap quests for all species groups anywhere GBIF has data, under an Apache-2.0 licence. Species-level quests on their own are not new (Biome in Japan has them) | Others can reuse, check and extend the method |
 
 In one line: earlier work asked *"where has nobody looked?"* GapQuest asks *"which observation, by this person, would teach science the most?"*
 
@@ -149,6 +160,115 @@ The core idea that is not in earlier work: **the value of a quest depends on who
 it.** A skilled observer's miss is worth more bits, and a person unlikely to go is
 worth less. The combination of all six parts in one working app is also new, as far
 as we found.
+
+## Prior-art checks by hand (17 December 2026)
+
+The search above flagged three things to check by reading the primary sources, not
+search snippets. Each was checked on 17 December 2026. Every link below was opened.
+
+### Biome app (Japan)
+
+*Read:* the App Store page ([Biome](https://apps.apple.com/jp/app/id1459658355), in
+Japanese) and the full text of [Atsumi et al. 2024](https://doi.org/10.7554/eLife.93694)
+(eLife 13; authors from Biome Inc., the company behind the app;
+[open full text](https://pmc.ncbi.nlm.nih.gov/articles/PMC11189627/)).
+
+*Found:*
+
+* Users earn points for records. Points depend on "the rarity, conservation status,
+  and societal impact of the species", so rare, endangered and invasive species pay
+  more.
+* "Quests" are occasional events that give extra points "by submitting records from
+  specific locations or of particular species". The store page gives seasonal
+  examples ("post a swallow", "post five insect species"). They are set by the app's
+  team and partners, and are the same for every user.
+* A map scan shows cards of species "likely to be found nearby", based on everyone's
+  posts. That points people to likely finds, not to gaps.
+* The paper uses Biome records as presence-only data with pseudo-absences. The app
+  does not ask for "searched, not found" records.
+* Neither source describes ranking quests by model uncertainty, information value or
+  each person's skill.
+
+*What it means.* Species-level quests in a consumer app already exist, so N6 is
+narrowed to "data-gap quests, open source, any region". N1 to N4 are unchanged:
+Biome's quests are hand-made and shared, not scored by information gain, not
+personal, with no absences and no coordination.
+
+### DECIDE (UKCEH)
+
+*Read:* the full text of Mondain-Monval et al. 2024
+([open PDF](https://nora.nerc.ac.uk/id/eprint/537516/1/N537516JA.pdf)), the dataset
+record of the live tool's layers ([Rolph et al. 2023](https://doi.org/10.5285/445381ce-f412-48a0-bc3c-2d0ef4737274)),
+the [NBN launch note](https://nbn.org.uk/news/decide-tool-for-recording-nature-where-it-matters/)
+(1 June 2022), and the [DECIDE tool](https://decide.ceh.ac.uk) itself, which is still
+online.
+
+*Found, live tool:* one species distribution model per species (an ensemble of GLM,
+GAM, random forest and Maxent). Model variability is the spread across bootstrap
+fits, **summed across all species in a group** (butterflies, day-flying moths,
+night-flying moths), then divided by the months since the last record. This gives
+one "recording priority" map per group, at 100 m, updated daily from iRecord,
+iNaturalist and iSpot. Per-species predictions are not published. The sources
+describe no personal ranking, no request for non-detections and no coordination
+between recorders. A separate study, My_DECIDE, gave personalised *feedback* on
+records already sent.
+
+*Found, simulation (Mondain-Monval et al. 2024):* five adaptive methods ("gap-filling",
+"rare species", "uncertainty only", "uncertainty of rare species", "gap-filling with
+uncertainty") against business as usual, on 50 simulated butterfly assemblages in
+Great Britain. Each method makes one layer for all recorders by **averaging across
+all species**. Detection is **fixed at 0.2** for every species; the paper notes that
+in reality it varies by species and by volunteer. Non-detections are **discarded**,
+to mimic presence-only data. "Uptake" is one share for all recorders. The paper
+names tailoring locations "to the preferences of individual recorders" as future
+work.
+
+*Not found:* any published field result of the DECIDE tool or its nudges (searched
+17 December 2026). Unverified, not ruled out.
+
+*What it means.* N1 holds in its narrow form: DECIDE ranks places for a whole species
+group; GapQuest ranks one species in one square by information gain. N2 is
+strengthened: the closest work fixes detection at one value and points to personal
+targeting as future work. N3 holds: DECIDE's simulation throws non-detections away.
+N4 holds: no coordination between recorders was found.
+
+### GBIF: downloads and citations per dataset, record and person
+
+*Checked:* the GBIF API itself (calls made 17 December 2026) and its OpenAPI
+references for [occurrence downloads](https://techdocs.gbif.org/en/openapi/v1/occurrence)
+and [literature](https://techdocs.gbif.org/en/openapi/v1/literature).
+
+*Found:*
+
+* **Per dataset: yes.** `GET /v1/occurrence/download/dataset/{datasetKey}` "lists the
+  downloads in which data from a dataset has been included", newest first, with
+  each download's DOI, its filter (predicate or SQL) and how many records came from
+  that dataset. For the iNaturalist research-grade dataset it listed 2,712,375
+  downloads, about 1,300 a day lately. With full details it returns at most 100 per
+  call.
+* **Download to papers: yes.** `GET /v1/literature/search?gbifDownloadKey=...` returns
+  papers that cite a download; `gbifDatasetKey=...` returns papers that cite any
+  download containing the dataset. Of the 64,728 items GBIF has indexed, 13,631 cite
+  GBIF with a download DOI; the rest cite it generically and cannot be traced to a
+  download.
+* **Per record: no direct lookup.** No endpoint lists the downloads that contain a
+  given occurrence. A record's downloads can only be worked out by testing each
+  download's stored filter against the record as it was then. About 5 of the newest
+  100 iNaturalist downloads used SQL filters, which are harder to test.
+* **Papers that name a record: yes, rarely.** `literature/search?gbifOccurrenceKey=...`
+  finds papers that cite an occurrence key directly. This is mostly specimens in
+  taxonomy papers; the most-cited key we saw appears in 2 papers.
+* **Per person: no.** GBIF has no attribution per observer. GapQuest knows which
+  GBIF records are its users' (through their iNaturalist observations), so
+  attribution to a person has to be built by GapQuest.
+
+*What it means for N5.* The impact loop is feasible but is an estimate, not a lookup:
+GapQuest would page through the new downloads of the datasets that hold its users'
+records (about 400 calls a month for iNaturalist), keep those whose filter matches a
+GapQuest record, and look up the papers citing them. N5 is reworded above to say
+"very likely included" and to name the matching step. If GapQuest one day publishes
+its own dataset to GBIF (for example its absence records), dataset-level tracking
+works for it directly.
 
 ## Open research questions
 
@@ -198,6 +318,6 @@ Results go into one peer-reviewed paper. Draft title: *Recommending Observations
 
 - **Not the first to steer volunteers or to rank by information gain.** Avicaching, DECIDE, Callaghan et al. and Bragg et al. came first (see above). The claim is the personal, species-level, detection-aware ranking and the combination.
 - **Status today.** The gap model, the baseline ranker, the information-gain scoring and the New Jersey data pipeline are built and tested. Coordination in the live app and the pilot experiments are built and switched off until the pilot. The per-person detectability and completion models and the pilot itself are planned. Until they run, the claims in "What is new" are design claims, not results.
-- **Prior-art check.** Done in December 2026 (about 80 searches). Still to check by hand before submission: the Biome app (Japan), reported to offer species- or place-specific quests; the full text of Mondain-Monval et al. 2024 and any DECIDE field results; how far Bragg et al. 2014 already covers coordination; whether the GBIF API can list the downloads containing a given record (N5 depends on it); and apps not yet searched (iRecord, NBN Atlas, Observation.org, ALA, Natusfera).
+- **Prior-art check.** Done in December 2026 (about 80 searches). The Biome app, the DECIDE sources and GBIF's download and literature API were then checked by hand on 17 December 2026 ([above](#prior-art-checks-by-hand-17-december-2026)). Still to check before submission: any DECIDE field results (none found); how far Bragg et al. 2014 already covers coordination; and apps not yet searched (iRecord, NBN Atlas, Observation.org, ALA, Natusfera).
 - **Model assumptions.** Visits are treated as independent, and detection is estimated per person and species group, not per individual species.
 - **Audience size.** The users are a passionate niche (iNaturalist and eBird users, schools, nature groups). The case for significance rests on scientific use of the data, not on millions of downloads.
